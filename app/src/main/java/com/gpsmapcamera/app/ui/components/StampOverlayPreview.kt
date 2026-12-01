@@ -44,6 +44,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,9 +77,12 @@ fun StampOverlayPreview(
         }
         val containerWidth = maxWidth
         val density = LocalDensity.current
-        val unitPx = with(density) { (containerWidth.toPx() / 540f) * state.stampScale }
+        val baseUnitPx = with(density) { containerWidth.toPx() / 540f }
+        val unitPx = baseUnitPx * state.stampScale
         fun u(value: Float): Dp = with(density) { (value * unitPx).toDp() }
+        fun baseU(value: Float): Dp = with(density) { (value * baseUnitPx).toDp() }
         fun spU(value: Float) = with(density) { (value * unitPx).toSp() }
+        fun baseSpU(value: Float) = with(density) { (value * baseUnitPx).toSp() }
 
         val outerMargin = u(14f)
         val gap = u(8f)
@@ -85,6 +90,85 @@ fun StampOverlayPreview(
         val cardVPad = u(7f)
         val cardRadius = u(state.cornerRadiusDp)
         val mapRadius = u(4f)
+
+        val totalContentWidthPx = with(density) { (containerWidth - outerMargin * 2).toPx() }
+        val targetCardHeightPx = totalContentWidthPx * 0.27f
+        val provisionalMapPx = if (state.showMapThumbnail) targetCardHeightPx else 0f
+        val provisionalCardWidthPx = if (state.showMapThumbnail) {
+            totalContentWidthPx - provisionalMapPx - with(density) { gap.toPx() }
+        } else {
+            totalContentWidthPx
+        }
+        val textAreaWidthPx = (provisionalCardWidthPx - with(density) { (cardHPad * 2).toPx() })
+            .coerceAtLeast(40f)
+            .toInt()
+
+        val headerWithFlag = buildString {
+            append(state.headerTitle)
+            if (state.showFlag && state.countryFlag.isNotBlank()) {
+                if (isNotEmpty()) append("  ")
+                append(state.countryFlag)
+            }
+        }
+
+        val textMeasurer = rememberTextMeasurer()
+        val bodyFontSize = remember(
+            headerWithFlag,
+            state.formattedAddressLine,
+            state.formattedCoordinates,
+            state.formattedTimestamp,
+            state.formattedNoteLine,
+            state.showNoteLine,
+            textAreaWidthPx,
+            unitPx
+        ) {
+            val headerHeightPx = if (headerWithFlag.isNotBlank()) {
+                textMeasurer.measure(
+                    text = headerWithFlag,
+                    style = TextStyle(
+                        fontFamily = robotoFamily,
+                        fontSize = spU(21.75f),
+                        fontWeight = FontWeight.Normal,
+                        lineHeight = spU(25.77f)
+                    ),
+                    constraints = Constraints(maxWidth = textAreaWidthPx)
+                ).size.height
+            } else {
+                0
+            }
+
+            var candidate = 14.32f
+            val cardVPadTotalPx = with(density) { (cardVPad * 2).toPx() }
+            while (candidate > 8.5f) {
+                val ratio = candidate / 14.32f
+                val bodyStyle = TextStyle(
+                    fontFamily = robotoFamily,
+                    fontSize = spU(candidate),
+                    fontWeight = FontWeight.Normal,
+                    lineHeight = spU(17.75f * ratio)
+                )
+                val linesToMeasure = buildList {
+                    if (state.formattedAddressLine.isNotBlank()) add(state.formattedAddressLine)
+                    add(state.formattedCoordinates)
+                    add(state.formattedTimestamp)
+                    if (state.showNoteLine && state.formattedNoteLine.isNotBlank()) add(state.formattedNoteLine)
+                }
+                val bodyHeightPx = linesToMeasure.sumOf { line ->
+                    textMeasurer.measure(
+                        text = line,
+                        style = bodyStyle,
+                        constraints = Constraints(maxWidth = textAreaWidthPx)
+                    ).size.height
+                }
+                val spacingPx = (linesToMeasure.size * 1.5f * ratio + if (headerHeightPx > 0) 2f * ratio else 0f) * unitPx
+                if (headerHeightPx + bodyHeightPx + spacingPx + cardVPadTotalPx <= targetCardHeightPx) {
+                    break
+                }
+                candidate -= 0.6f
+            }
+            candidate
+        }
+        val bodyRatio = bodyFontSize / 14.32f
 
         val alignment = if (state.stampPosition == StampPosition.BOTTOM) {
             Alignment.BottomCenter
@@ -105,14 +189,14 @@ fun StampOverlayPreview(
                     modifier = Modifier
                         .clip(
                             RoundedCornerShape(
-                                topStart = u(4f),
-                                topEnd = u(4f),
+                                topStart = baseU(4f),
+                                topEnd = baseU(4f),
                                 bottomStart = 0.dp,
                                 bottomEnd = 0.dp
                             )
                         )
                         .background(Color(0xFF161616).copy(alpha = state.cardOpacity.coerceAtLeast(0.72f)))
-                        .padding(horizontal = u(6f), vertical = u(3.5f)),
+                        .padding(horizontal = baseU(5.5f), vertical = baseU(3.2f)),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (state.showBadgeIcon) {
@@ -121,18 +205,18 @@ fun StampOverlayPreview(
                             contentDescription = "GPS Map Camera Logo",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(u(12f))
-                                .clip(RoundedCornerShape(u(2f)))
+                                .size(baseU(11f))
+                                .clip(RoundedCornerShape(baseU(2f)))
                         )
-                        Spacer(modifier = Modifier.width(u(4f)))
+                        Spacer(modifier = Modifier.width(baseU(4f)))
                     }
                     Text(
                         text = state.badgeText,
                         color = Color(0xFFF0F0F0),
                         fontFamily = robotoFamily,
-                        fontSize = spU(10.88f),
+                        fontSize = baseSpU(9.80f),
                         fontWeight = FontWeight.Normal,
-                        lineHeight = spU(12.59f)
+                        lineHeight = baseSpU(11.3f)
                     )
                 }
             }
@@ -240,15 +324,8 @@ fun StampOverlayPreview(
                         )
                         .background(Color(0xFF161616).copy(alpha = state.cardOpacity))
                         .padding(horizontal = cardHPad, vertical = cardVPad),
-                    verticalArrangement = Arrangement.spacedBy(u(1.5f), Alignment.CenterVertically)
+                    verticalArrangement = Arrangement.spacedBy(u(1.5f * bodyRatio), Alignment.CenterVertically)
                 ) {
-                    val headerWithFlag = buildString {
-                        append(state.headerTitle)
-                        if (state.showFlag && state.countryFlag.isNotBlank()) {
-                            if (isNotEmpty()) append("  ")
-                            append(state.countryFlag)
-                        }
-                    }
                     if (headerWithFlag.isNotBlank()) {
                         Text(
                             text = headerWithFlag,
@@ -264,35 +341,35 @@ fun StampOverlayPreview(
                             text = state.formattedAddressLine,
                             color = Color(0xFFF2F2F2),
                             fontFamily = robotoFamily,
-                            fontSize = spU(14.32f),
+                            fontSize = spU(bodyFontSize),
                             fontWeight = FontWeight.Normal,
-                            lineHeight = spU(17.75f)
+                            lineHeight = spU(17.75f * bodyRatio)
                         )
                     }
                     Text(
                         text = state.formattedCoordinates,
                         color = Color(0xFFF2F2F2),
                         fontFamily = robotoFamily,
-                        fontSize = spU(14.32f),
+                        fontSize = spU(bodyFontSize),
                         fontWeight = FontWeight.Normal,
-                        lineHeight = spU(17.75f)
+                        lineHeight = spU(17.75f * bodyRatio)
                     )
                     Text(
                         text = state.formattedTimestamp,
                         color = Color(0xFFF2F2F2),
                         fontFamily = robotoFamily,
-                        fontSize = spU(14.32f),
+                        fontSize = spU(bodyFontSize),
                         fontWeight = FontWeight.Normal,
-                        lineHeight = spU(17.75f)
+                        lineHeight = spU(17.75f * bodyRatio)
                     )
                     if (state.showNoteLine && state.formattedNoteLine.isNotBlank()) {
                         Text(
                             text = state.formattedNoteLine,
                             color = Color(0xFFF2F2F2),
                             fontFamily = robotoFamily,
-                            fontSize = spU(14.32f),
+                            fontSize = spU(bodyFontSize),
                             fontWeight = FontWeight.Normal,
-                            lineHeight = spU(17.75f)
+                            lineHeight = spU(17.75f * bodyRatio)
                         )
                     }
                 }
