@@ -1,0 +1,270 @@
+package com.gpsmapcamera.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.gpsmapcamera.app.map.MapTileSources
+import com.gpsmapcamera.app.model.GeocodeSearchResult
+import com.gpsmapcamera.app.model.MapLayer
+import com.gpsmapcamera.app.model.StampUiState
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
+import org.osmdroid.tileprovider.MapTileProviderBasic
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.TilesOverlay
+import kotlin.math.abs
+
+@Composable
+fun SatelliteMapPicker(
+    state: StampUiState,
+    onMapPinMoved: (Double, Double) -> Unit,
+    onMapLayerChanged: (MapLayer) -> Unit,
+    onSearchQueryChanged: (String) -> Unit,
+    onSearchSubmitted: () -> Unit,
+    onSearchResultSelected: (GeocodeSearchResult) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val latestOnPinMoved by rememberUpdatedState(onMapPinMoved)
+
+    var activeLayer by remember { mutableStateOf<MapLayer?>(null) }
+    var isProgrammaticMove by remember { mutableStateOf(false) }
+
+    val mapView = remember {
+        MapView(context).apply {
+            setMultiTouchControls(true)
+            controller.setZoom(state.mapZoom)
+            controller.setCenter(GeoPoint(state.latitude, state.longitude))
+            addMapListener(object : MapListener {
+                override fun onScroll(event: ScrollEvent?): Boolean {
+                    if (!isProgrammaticMove) {
+                        val center = mapCenter
+                        latestOnPinMoved(center.latitude, center.longitude)
+                    }
+                    return false
+                }
+
+                override fun onZoom(event: ZoomEvent?): Boolean {
+                    if (!isProgrammaticMove) {
+                        val center = mapCenter
+                        latestOnPinMoved(center.latitude, center.longitude)
+                    }
+                    return false
+                }
+            })
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onDetach()
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        AndroidView(
+            factory = { mapView },
+            modifier = Modifier.fillMaxSize(),
+            update = { view ->
+                if (activeLayer != state.mapLayer) {
+                    activeLayer = state.mapLayer
+                    view.overlays.clear()
+                    when (state.mapLayer) {
+                        MapLayer.SATELLITE -> {
+                            view.setTileSource(MapTileSources.ESRI_WORLD_IMAGERY)
+                        }
+                        MapLayer.HYBRID -> {
+                            view.setTileSource(MapTileSources.ESRI_WORLD_IMAGERY)
+                            val labelProvider = MapTileProviderBasic(
+                                context,
+                                MapTileSources.ESRI_LABELS_OVERLAY
+                            )
+                            val labelOverlay = TilesOverlay(labelProvider, context).apply {
+                                loadingBackgroundColor = android.graphics.Color.TRANSPARENT
+                            }
+                            view.overlays.add(labelOverlay)
+                        }
+                        MapLayer.STANDARD -> {
+                            view.setTileSource(MapTileSources.OSM_STANDARD)
+                        }
+                    }
+                    view.invalidate()
+                }
+
+                val currentCenter = view.mapCenter
+                if (abs(currentCenter.latitude - state.latitude) > 0.0001 ||
+                    abs(currentCenter.longitude - state.longitude) > 0.0001
+                ) {
+                    isProgrammaticMove = true
+                    view.controller.setCenter(GeoPoint(state.latitude, state.longitude))
+                    isProgrammaticMove = false
+                }
+            }
+        )
+
+        // Fixed centered red pin (tip at exact center)
+        Icon(
+            imageVector = Icons.Default.LocationOn,
+            contentDescription = "Selected Map Pin",
+            tint = Color(0xFFE53935),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .offset(y = (-20).dp)
+                .size(40.dp)
+        )
+
+        // Top Search Bar + Layer Switcher
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = onSearchQueryChanged,
+                placeholder = { Text("Search city, village, or landmark...") },
+                singleLine = true,
+                trailingIcon = {
+                    if (state.isSearching) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        IconButton(onClick = onSearchSubmitted) {
+                            Icon(Icons.Default.Search, contentDescription = "Search")
+                        }
+                    }
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearchSubmitted() }),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (state.searchResults.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp)
+                ) {
+                    LazyColumn {
+                        items(state.searchResults) { item ->
+                            Text(
+                                text = item.displayName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSearchResultSelected(item) }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .background(
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                        RoundedCornerShape(12.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                MapLayer.entries.forEach { layer ->
+                    FilterChip(
+                        selected = state.mapLayer == layer,
+                        onClick = { onMapLayerChanged(layer) },
+                        label = { Text(layer.label) }
+                    )
+                }
+            }
+        }
+
+        // Bottom coordinates pill
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = Color(0xCC161616)
+            ),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(12.dp)
+        ) {
+            Text(
+                text = state.formattedCoordinates,
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+            )
+        }
+    }
+}
