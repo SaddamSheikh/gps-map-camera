@@ -69,8 +69,8 @@ fun StampOverlayPreview(
         val context = LocalContext.current
         val robotoFamily = remember(context) {
             FontFamily(
-                Font("fonts/Roboto-Regular.ttf", context.assets, FontWeight.Normal),
-                Font("fonts/Roboto-Medium.ttf", context.assets, FontWeight.Medium)
+                Font("fonts/WorkSans-Regular.ttf", context.assets, FontWeight.Normal),
+                Font("fonts/WorkSans-Medium.ttf", context.assets, FontWeight.Medium)
             )
         }
         val containerWidth = maxWidth

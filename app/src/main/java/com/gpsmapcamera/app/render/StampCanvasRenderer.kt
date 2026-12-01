@@ -40,13 +40,13 @@ object StampCanvasRenderer {
         val canvas = Canvas(output)
 
         val robotoRegular = try {
-            assets?.let { Typeface.createFromAsset(it, "fonts/Roboto-Regular.ttf") }
+            assets?.let { Typeface.createFromAsset(it, "fonts/WorkSans-Regular.ttf") }
         } catch (_: Exception) {
             null
         } ?: Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
 
         val robotoMedium = try {
-            assets?.let { Typeface.createFromAsset(it, "fonts/Roboto-Medium.ttf") }
+            assets?.let { Typeface.createFromAsset(it, "fonts/WorkSans-Medium.ttf") }
         } catch (_: Exception) {
             null
         } ?: Typeface.create("sans-serif-medium", Typeface.NORMAL)
