@@ -59,7 +59,7 @@ object MapThumbnailRenderer {
         layer: MapLayer,
         context: Context? = null
     ): Bitmap? = withContext(Dispatchers.IO) {
-        val z = zoom.roundToInt().coerceIn(2, 18)
+        val z = zoom.roundToInt().coerceIn(2, 19)
         val n = 1 shl z
 
         val latRad = Math.toRadians(latitude.coerceIn(-85.0511, 85.0511))

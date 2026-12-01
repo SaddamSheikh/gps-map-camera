@@ -27,7 +27,7 @@ class SavedLocationsStore(context: Context) {
                             countryFlag = obj.optString("countryFlag"),
                             plusCode = obj.optString("plusCode"),
                             fullAddress = obj.optString("fullAddress"),
-                            mapZoom = obj.optDouble("mapZoom", 16.5),
+                            mapZoom = obj.optDouble("mapZoom", 19.0),
                             mapLayerName = obj.optString("mapLayerName", MapLayer.SATELLITE.name)
                         )
                     )

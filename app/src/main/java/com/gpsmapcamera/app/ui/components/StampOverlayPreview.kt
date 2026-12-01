@@ -113,7 +113,7 @@ fun StampOverlayPreview(
         }
 
         val textMeasurer = rememberTextMeasurer()
-        val textScale = remember(
+        val bodyScale = remember(
             headerWithFlag,
             state.formattedAddressLine,
             state.formattedCoordinates,
@@ -123,23 +123,24 @@ fun StampOverlayPreview(
             textAreaWidthPx,
             unitPx
         ) {
+            val headerHeightPx = if (headerWithFlag.isNotBlank()) {
+                textMeasurer.measure(
+                    text = headerWithFlag,
+                    style = TextStyle(
+                        fontFamily = robotoFamily,
+                        fontSize = spU(20.5f),
+                        fontWeight = FontWeight.Normal,
+                        lineHeight = spU(24.0f)
+                    ),
+                    constraints = Constraints(maxWidth = textAreaWidthPx)
+                ).size.height
+            } else {
+                0
+            }
+
             var candidate = 1.0f
             val cardVPadTotalPx = with(density) { (cardVPad * 2).toPx() }
-            while (candidate > 0.45f) {
-                val headerHeightPx = if (headerWithFlag.isNotBlank()) {
-                    textMeasurer.measure(
-                        text = headerWithFlag,
-                        style = TextStyle(
-                            fontFamily = robotoFamily,
-                            fontSize = spU(20.5f * candidate),
-                            fontWeight = FontWeight.Normal,
-                            lineHeight = spU(24.0f * candidate)
-                        ),
-                        constraints = Constraints(maxWidth = textAreaWidthPx)
-                    ).size.height
-                } else {
-                    0
-                }
+            while (candidate > 0.40f) {
                 val bodyStyle = TextStyle(
                     fontFamily = robotoFamily,
                     fontSize = spU(14.0f * candidate),
@@ -319,16 +320,16 @@ fun StampOverlayPreview(
                         )
                         .background(Color(0xFF161616).copy(alpha = state.cardOpacity))
                         .padding(horizontal = cardHPad, vertical = cardVPad),
-                    verticalArrangement = Arrangement.spacedBy(u(1.5f * textScale), Alignment.CenterVertically)
+                    verticalArrangement = Arrangement.spacedBy(u(1.5f * bodyScale), Alignment.CenterVertically)
                 ) {
                     if (headerWithFlag.isNotBlank()) {
                         Text(
                             text = headerWithFlag,
                             color = Color.White,
                             fontFamily = robotoFamily,
-                            fontSize = spU(20.5f * textScale),
+                            fontSize = spU(20.5f),
                             fontWeight = FontWeight.Normal,
-                            lineHeight = spU(24.0f * textScale)
+                            lineHeight = spU(24.0f)
                         )
                     }
                     if (state.formattedAddressLine.isNotBlank()) {
@@ -336,35 +337,35 @@ fun StampOverlayPreview(
                             text = state.formattedAddressLine,
                             color = Color(0xFFF2F2F2),
                             fontFamily = robotoFamily,
-                            fontSize = spU(14.0f * textScale),
+                            fontSize = spU(14.0f * bodyScale),
                             fontWeight = FontWeight.Normal,
-                            lineHeight = spU(17.2f * textScale)
+                            lineHeight = spU(17.2f * bodyScale)
                         )
                     }
                     Text(
                         text = state.formattedCoordinates,
                         color = Color(0xFFF2F2F2),
                         fontFamily = robotoFamily,
-                        fontSize = spU(14.0f * textScale),
+                        fontSize = spU(14.0f * bodyScale),
                         fontWeight = FontWeight.Normal,
-                        lineHeight = spU(17.2f * textScale)
+                        lineHeight = spU(17.2f * bodyScale)
                     )
                     Text(
                         text = state.formattedTimestamp,
                         color = Color(0xFFF2F2F2),
                         fontFamily = robotoFamily,
-                        fontSize = spU(14.0f * textScale),
+                        fontSize = spU(14.0f * bodyScale),
                         fontWeight = FontWeight.Normal,
-                        lineHeight = spU(17.2f * textScale)
+                        lineHeight = spU(17.2f * bodyScale)
                     )
                     if (state.showNoteLine && state.formattedNoteLine.isNotBlank()) {
                         Text(
                             text = state.formattedNoteLine,
                             color = Color(0xFFF2F2F2),
                             fontFamily = robotoFamily,
-                            fontSize = spU(14.0f * textScale),
+                            fontSize = spU(14.0f * bodyScale),
                             fontWeight = FontWeight.Normal,
-                            lineHeight = spU(17.2f * textScale)
+                            lineHeight = spU(17.2f * bodyScale)
                         )
                     }
                 }

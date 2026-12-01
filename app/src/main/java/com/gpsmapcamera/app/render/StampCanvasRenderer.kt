@@ -79,27 +79,32 @@ object StampCanvasRenderer {
             }
         }
 
-        var textScale = 1.0f
-        lateinit var headerPaint: TextPaint
+        val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 20.5f * unit
+            typeface = robotoRegular
+        }
+        val headerLayout = if (headerWithFlag.isNotBlank()) {
+            buildLayout(headerWithFlag, headerPaint, textAreaWidth)
+        } else {
+            null
+        }
+
+        var bodyScale = 1.0f
         lateinit var bodyPaint: TextPaint
         lateinit var layouts: List<Pair<StaticLayout, Float>>
         var totalTextHeight = 0f
 
         while (true) {
-            val lineSpacingSmall = (1.5f * textScale) * unit
-            headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = (20.5f * textScale) * unit
-                typeface = robotoRegular
-            }
+            val lineSpacingSmall = (1.5f * bodyScale) * unit
             bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#F2F2F2")
-                textSize = (14.0f * textScale) * unit
+                textSize = (14.0f * bodyScale) * unit
                 typeface = robotoRegular
             }
             layouts = buildList {
-                if (headerWithFlag.isNotBlank()) {
-                    add(buildLayout(headerWithFlag, headerPaint, textAreaWidth) to (2f * textScale) * unit)
+                if (headerLayout != null) {
+                    add(headerLayout to (2f * bodyScale) * unit)
                 }
                 if (state.formattedAddressLine.isNotBlank()) {
                     add(buildLayout(state.formattedAddressLine, bodyPaint, textAreaWidth) to lineSpacingSmall)
@@ -113,10 +118,10 @@ object StampCanvasRenderer {
             totalTextHeight = layouts.foldIndexed(0f) { index, acc, (layout, spacingAfter) ->
                 acc + layout.height + if (index < layouts.lastIndex) spacingAfter else 0f
             }
-            if (totalTextHeight + cardVPad * 2f <= fixedStampHeight || textScale <= 0.45f) {
+            if (totalTextHeight + cardVPad * 2f <= fixedStampHeight || bodyScale <= 0.40f) {
                 break
             }
-            textScale -= 0.04f
+            bodyScale -= 0.04f
         }
 
         val cardHeight = fixedStampHeight

@@ -43,7 +43,7 @@ data class StampUiState(
     val latText: String = "19.562135",
     val lngText: String = "79.119111",
     val mapLayer: MapLayer = MapLayer.SATELLITE,
-    val mapZoom: Double = 16.5,
+    val mapZoom: Double = 19.0,
     val lockAddressOnPinMove: Boolean = false,
     val keepLocationOnPhotoPick: Boolean = true,
 
