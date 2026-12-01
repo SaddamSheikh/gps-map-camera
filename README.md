@@ -25,9 +25,9 @@ A native Android application built with **Kotlin** and **Jetpack Compose (Materi
 
 ## Screenshots
 
-| Photo Stamp Preview | Compact Stamp Layout |
-| :---: | :---: |
-| <img src="screenshots/photo_preview.png" width="280" /> | <img src="screenshots/preview_stamp.png" width="280" /> |
+| Photo Stamp Preview | Interactive Satellite Map | Edit Stamp Details |
+| :---: | :---: | :---: |
+| <img src="screenshots/1_preview.png" width="240" /> | <img src="screenshots/2_satellite_map.png" width="240" /> | <img src="screenshots/3_edit_stamp.png" width="240" /> |
 
 ---
 
