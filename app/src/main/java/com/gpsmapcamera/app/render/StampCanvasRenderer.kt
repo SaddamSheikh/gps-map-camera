@@ -76,12 +76,12 @@ object StampCanvasRenderer {
 
         val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 19f * unit
+            textSize = 20.33f * unit
             typeface = robotoRegular
         }
         val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#F2F2F2")
-            textSize = 12.5f * unit
+            textSize = 13.38f * unit
             typeface = robotoRegular
         }
 
@@ -221,7 +221,7 @@ object StampCanvasRenderer {
     ) {
         val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#F0F0F0")
-            textSize = 9.5f * unit
+            textSize = 10.17f * unit
             this.typeface = typeface
         }
         val hPad = 6f * unit
@@ -230,7 +230,7 @@ object StampCanvasRenderer {
         val iconGap = if (showIcon) 4f * unit else 0f
         val textWidth = textPaint.measureText(badgeText)
         val badgeWidth = hPad * 2f + iconSize + iconGap + textWidth
-        val badgeHeight = vPad * 2f + 11f * unit
+        val badgeHeight = vPad * 2f + 11.77f * unit
 
         val left = rightEdge - badgeWidth
         val top = bottomEdge - badgeHeight
@@ -344,7 +344,7 @@ object StampCanvasRenderer {
             val attrY = top + size - 5f * unit
             val strokePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.argb(220, 0, 0, 0)
-                textSize = 20f * unit
+                textSize = 21.4f * unit
                 typeface = attrTypeface
                 style = Paint.Style.STROKE
                 strokeWidth = 2.6f * unit
@@ -352,7 +352,7 @@ object StampCanvasRenderer {
             }
             val fillPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                textSize = 20f * unit
+                textSize = 21.4f * unit
                 typeface = attrTypeface
                 style = Paint.Style.FILL
             }
