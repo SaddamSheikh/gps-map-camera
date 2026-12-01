@@ -60,22 +60,17 @@ object StampCanvasRenderer {
 
         val totalContentWidth = output.width - (outerMargin * 2f)
 
-        // Target compact card height (~27% of content width) so long addresses shrink body text instead of inflating stamp size
-        val targetCardHeight = totalContentWidth * 0.27f
-        val provisionalMapSize = if (state.showMapThumbnail) targetCardHeight else 0f
-        val provisionalCardWidth = if (state.showMapThumbnail) {
-            totalContentWidth - provisionalMapSize - gap
+        // Fixed stamp & 1:1 map thumbnail dimensions (~25.5% of content width)
+        val fixedStampHeight = totalContentWidth * 0.255f
+        val mapSize = if (state.showMapThumbnail) fixedStampHeight else 0f
+        val cardWidth = if (state.showMapThumbnail) {
+            totalContentWidth - mapSize - gap
         } else {
             totalContentWidth
         }
 
-        val textAreaWidth = (provisionalCardWidth - cardHPad * 2f).coerceAtLeast(40f).roundToInt()
+        val textAreaWidth = (cardWidth - cardHPad * 2f).coerceAtLeast(40f).roundToInt()
 
-        val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 21.75f * unit
-            typeface = robotoRegular
-        }
         val headerWithFlag = buildString {
             append(state.headerTitle)
             if (state.showFlag && state.countryFlag.isNotBlank()) {
@@ -83,28 +78,28 @@ object StampCanvasRenderer {
                 append(state.countryFlag)
             }
         }
-        val headerLayout = if (headerWithFlag.isNotBlank()) {
-            buildLayout(headerWithFlag, headerPaint, textAreaWidth)
-        } else {
-            null
-        }
 
-        var bodySize = 14.32f
+        var textScale = 1.0f
+        lateinit var headerPaint: TextPaint
         lateinit var bodyPaint: TextPaint
         lateinit var layouts: List<Pair<StaticLayout, Float>>
         var totalTextHeight = 0f
 
         while (true) {
-            val scaleRatio = bodySize / 14.32f
-            val lineSpacingSmall = (1.5f * scaleRatio) * unit
+            val lineSpacingSmall = (1.5f * textScale) * unit
+            headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = (20.5f * textScale) * unit
+                typeface = robotoRegular
+            }
             bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#F2F2F2")
-                textSize = bodySize * unit
+                textSize = (14.0f * textScale) * unit
                 typeface = robotoRegular
             }
             layouts = buildList {
-                if (headerLayout != null) {
-                    add(headerLayout to (2f * scaleRatio) * unit)
+                if (headerWithFlag.isNotBlank()) {
+                    add(buildLayout(headerWithFlag, headerPaint, textAreaWidth) to (2f * textScale) * unit)
                 }
                 if (state.formattedAddressLine.isNotBlank()) {
                     add(buildLayout(state.formattedAddressLine, bodyPaint, textAreaWidth) to lineSpacingSmall)
@@ -118,20 +113,13 @@ object StampCanvasRenderer {
             totalTextHeight = layouts.foldIndexed(0f) { index, acc, (layout, spacingAfter) ->
                 acc + layout.height + if (index < layouts.lastIndex) spacingAfter else 0f
             }
-            if (totalTextHeight + cardVPad * 2f <= targetCardHeight || bodySize <= 8.5f) {
+            if (totalTextHeight + cardVPad * 2f <= fixedStampHeight || textScale <= 0.45f) {
                 break
             }
-            bodySize -= 0.6f
+            textScale -= 0.04f
         }
 
-        val cardHeight = maxOf(totalTextHeight + cardVPad * 2f, targetCardHeight)
-        val maxMapSize = totalContentWidth * 0.36f
-        val mapSize = if (state.showMapThumbnail) min(cardHeight, maxMapSize) else 0f
-        val cardWidth = if (state.showMapThumbnail) {
-            totalContentWidth - mapSize - gap
-        } else {
-            totalContentWidth
-        }
+        val cardHeight = fixedStampHeight
 
         val badgeHeight = if (state.showBadge) 18f * baseUnit else 0f
         val cardTop = when (state.stampPosition) {
@@ -199,8 +187,8 @@ object StampCanvasRenderer {
         }
         canvas.drawPath(cardPath, cardPaint)
 
-        // 4. Draw Text Lines inside Card
-        var currentY = cardTop + cardVPad
+        // 4. Draw Text Lines inside Card (vertically centered inside fixed cardHeight)
+        var currentY = cardTop + maxOf(cardVPad, (cardHeight - totalTextHeight) / 2f)
         val textLeft = cardLeft + cardHPad
         layouts.forEachIndexed { index, (layout, spacingAfter) ->
             canvas.save()
