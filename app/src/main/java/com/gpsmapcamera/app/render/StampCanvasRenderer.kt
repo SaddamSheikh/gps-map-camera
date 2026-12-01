@@ -40,16 +40,12 @@ object StampCanvasRenderer {
         val canvas = Canvas(output)
 
         val robotoRegular = try {
-            assets?.let { Typeface.createFromAsset(it, "fonts/WorkSans-Regular.ttf") }
+            assets?.let { Typeface.createFromAsset(it, "fonts/sfuitext_regular.otf") }
         } catch (_: Exception) {
             null
         } ?: Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
 
-        val robotoMedium = try {
-            assets?.let { Typeface.createFromAsset(it, "fonts/WorkSans-Medium.ttf") }
-        } catch (_: Exception) {
-            null
-        } ?: Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        val robotoMedium = robotoRegular
 
         // 1080px reference width -> 540 logical dp units (1dp = 2.0px on 1080px)
         val unit = (output.width / 540f) * state.stampScale
