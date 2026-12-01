@@ -130,9 +130,9 @@ fun StampOverlayPreview(
                         text = state.badgeText,
                         color = Color(0xFFF0F0F0),
                         fontFamily = robotoFamily,
-                        fontSize = spU(10.17f),
+                        fontSize = spU(10.88f),
                         fontWeight = FontWeight.Normal,
-                        lineHeight = spU(11.77f)
+                        lineHeight = spU(12.59f)
                     )
                 }
             }
@@ -198,7 +198,7 @@ fun StampOverlayPreview(
                                             style = TextStyle(
                                                 color = Color.Black.copy(alpha = 0.85f),
                                                 fontFamily = robotoFamily,
-                                                fontSize = spU(21.4f),
+                                                fontSize = spU(22.90f),
                                                 fontWeight = FontWeight.Medium
                                             ),
                                             modifier = Modifier.offset(
@@ -212,7 +212,7 @@ fun StampOverlayPreview(
                                         style = TextStyle(
                                             color = Color.White,
                                             fontFamily = robotoFamily,
-                                            fontSize = spU(21.4f),
+                                            fontSize = spU(22.90f),
                                             fontWeight = FontWeight.Medium
                                         )
                                     )
@@ -254,9 +254,9 @@ fun StampOverlayPreview(
                             text = headerWithFlag,
                             color = Color.White,
                             fontFamily = robotoFamily,
-                            fontSize = spU(20.33f),
+                            fontSize = spU(21.75f),
                             fontWeight = FontWeight.Normal,
-                            lineHeight = spU(24.08f)
+                            lineHeight = spU(25.77f)
                         )
                     }
                     if (state.formattedAddressLine.isNotBlank()) {
@@ -264,35 +264,35 @@ fun StampOverlayPreview(
                             text = state.formattedAddressLine,
                             color = Color(0xFFF2F2F2),
                             fontFamily = robotoFamily,
-                            fontSize = spU(13.38f),
+                            fontSize = spU(14.32f),
                             fontWeight = FontWeight.Normal,
-                            lineHeight = spU(16.59f)
+                            lineHeight = spU(17.75f)
                         )
                     }
                     Text(
                         text = state.formattedCoordinates,
                         color = Color(0xFFF2F2F2),
                         fontFamily = robotoFamily,
-                        fontSize = spU(13.38f),
+                        fontSize = spU(14.32f),
                         fontWeight = FontWeight.Normal,
-                        lineHeight = spU(16.59f)
+                        lineHeight = spU(17.75f)
                     )
                     Text(
                         text = state.formattedTimestamp,
                         color = Color(0xFFF2F2F2),
                         fontFamily = robotoFamily,
-                        fontSize = spU(13.38f),
+                        fontSize = spU(14.32f),
                         fontWeight = FontWeight.Normal,
-                        lineHeight = spU(16.59f)
+                        lineHeight = spU(17.75f)
                     )
                     if (state.showNoteLine && state.formattedNoteLine.isNotBlank()) {
                         Text(
                             text = state.formattedNoteLine,
                             color = Color(0xFFF2F2F2),
                             fontFamily = robotoFamily,
-                            fontSize = spU(13.38f),
+                            fontSize = spU(14.32f),
                             fontWeight = FontWeight.Normal,
-                            lineHeight = spU(16.59f)
+                            lineHeight = spU(17.75f)
                         )
                     }
                 }
