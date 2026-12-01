@@ -54,28 +54,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             _uiState.update { current ->
                 val newTime = exif.dateTimeMillis ?: System.currentTimeMillis()
-                if (exif.latitude != null && exif.longitude != null) {
+                val shouldApplyExifLocation = !current.keepLocationOnPhotoPick &&
+                    exif.latitude != null && exif.longitude != null
+                if (shouldApplyExifLocation) {
                     current.copy(
                         photoUri = uri,
                         previewBitmap = preview,
-                        latitude = exif.latitude,
-                        longitude = exif.longitude,
+                        latitude = exif.latitude!!,
+                        longitude = exif.longitude!!,
                         latText = formatCoord(exif.latitude),
                         lngText = formatCoord(exif.longitude),
                         dateTimeMillis = newTime,
+                        lastExportedUri = null,
                         statusMessage = "Loaded photo & EXIF metadata"
                     )
                 } else {
+                    val msg = if (current.keepLocationOnPhotoPick && exif.latitude != null) {
+                        "Loaded photo (kept your selected location)"
+                    } else if (exif.dateTimeMillis != null) {
+                        "Loaded photo & EXIF timestamp"
+                    } else {
+                        "Loaded photo"
+                    }
                     current.copy(
                         photoUri = uri,
                         previewBitmap = preview,
                         dateTimeMillis = newTime,
-                        statusMessage = "Loaded photo (no GPS EXIF found)"
+                        lastExportedUri = null,
+                        statusMessage = msg
                     )
                 }
             }
 
-            if (exif.latitude != null && exif.longitude != null) {
+            if (!_uiState.value.keepLocationOnPhotoPick && exif.latitude != null && exif.longitude != null) {
                 if (!_uiState.value.lockAddressOnPinMove) {
                     updatePlusCodeFromCoords(exif.latitude, exif.longitude)
                     scheduleReverseGeocode(exif.latitude, exif.longitude, immediate = true)
@@ -149,6 +160,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onLockAddressToggled(locked: Boolean) {
         _uiState.update { it.copy(lockAddressOnPinMove = locked) }
+    }
+
+    fun onKeepLocationOnPhotoPickToggled(keep: Boolean) {
+        _uiState.update { it.copy(keepLocationOnPhotoPick = keep) }
     }
 
     fun onSearchQueryChanged(query: String) {
@@ -301,15 +316,52 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun exportPhoto() {
         if (_uiState.value.isExporting) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isExporting = true, statusMessage = null) }
+            _uiState.update { it.copy(isExporting = true, statusMessage = null, lastExportedUri = null) }
             val result = PhotoExporter.exportStampedPhoto(getApplication(), _uiState.value)
             _uiState.update {
                 it.copy(
                     isExporting = false,
+                    lastExportedUri = result.getOrNull(),
                     statusMessage = result.fold(
                         onSuccess = { "Saved to Pictures/GPSMapCamera" },
                         onFailure = { err -> err.message ?: "Export failed" }
                     )
+                )
+            }
+        }
+    }
+
+    fun exportBatchPhotos(uris: List<Uri>) {
+        if (uris.isEmpty() || _uiState.value.isExporting) return
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val baseState = _uiState.value
+            _uiState.update {
+                it.copy(
+                    isExporting = true,
+                    lastExportedUri = null,
+                    statusMessage = "Exporting ${uris.size} photos..."
+                )
+            }
+            var successCount = 0
+            var lastUri: Uri? = null
+            for (uri in uris) {
+                val exif = withContext(Dispatchers.IO) { ExifHelper.readMetadata(context, uri) }
+                val itemState = baseState.copy(
+                    photoUri = uri,
+                    dateTimeMillis = exif.dateTimeMillis ?: baseState.dateTimeMillis
+                )
+                val res = PhotoExporter.exportStampedPhoto(context, itemState)
+                if (res.isSuccess) {
+                    successCount++
+                    lastUri = res.getOrNull()
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    isExporting = false,
+                    lastExportedUri = lastUri,
+                    statusMessage = "Batch saved $successCount of ${uris.size} photos to Pictures/GPSMapCamera"
                 )
             }
         }
@@ -358,7 +410,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             latitude = s.latitude,
             longitude = s.longitude,
             zoom = s.mapZoom,
-            layer = s.mapLayer
+            layer = s.mapLayer,
+            context = getApplication()
         )
         if (thumb != null) {
             _uiState.update { it.copy(mapThumbnailBitmap = thumb) }

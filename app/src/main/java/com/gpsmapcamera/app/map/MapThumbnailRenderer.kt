@@ -1,5 +1,6 @@
 package com.gpsmapcamera.app.map
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -10,8 +11,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
+import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.cos
@@ -30,16 +33,31 @@ object MapThumbnailRenderer {
     private const val TILE_SIZE = 256
     private const val OUTPUT_SIZE = 320
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .build()
+    @Volatile
+    private var cachedClient: OkHttpClient? = null
+
+    private fun getClient(context: Context?): OkHttpClient {
+        cachedClient?.let { return it }
+        return synchronized(this) {
+            cachedClient ?: OkHttpClient.Builder()
+                .apply {
+                    if (context != null) {
+                        cache(Cache(File(context.cacheDir, "map_tile_cache"), 40L * 1024L * 1024L))
+                    }
+                }
+                .connectTimeout(8, TimeUnit.SECONDS)
+                .readTimeout(8, TimeUnit.SECONDS)
+                .build()
+                .also { cachedClient = it }
+        }
+    }
 
     suspend fun renderThumbnail(
         latitude: Double,
         longitude: Double,
         zoom: Double,
-        layer: MapLayer
+        layer: MapLayer,
+        context: Context? = null
     ): Bitmap? = withContext(Dispatchers.IO) {
         val z = zoom.roundToInt().coerceIn(2, 18)
         val n = 1 shl z
@@ -74,10 +92,11 @@ object MapThumbnailRenderer {
             }
         }
 
+        val client = getClient(context)
         val baseBitmaps = tileCoords.map { (tx, ty, wrappedX) ->
             async {
                 val url = baseTileUrl(layer, z, wrappedX, ty)
-                Triple(tx, ty, fetchBitmap(url))
+                Triple(tx, ty, fetchBitmap(client, url))
             }
         }.awaitAll()
 
@@ -94,7 +113,7 @@ object MapThumbnailRenderer {
             val labelBitmaps = tileCoords.map { (tx, ty, wrappedX) ->
                 async {
                     val url = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/$z/$ty/$wrappedX"
-                    Triple(tx, ty, fetchBitmap(url))
+                    Triple(tx, ty, fetchBitmap(client, url))
                 }
             }.awaitAll()
 
@@ -120,7 +139,7 @@ object MapThumbnailRenderer {
         }
     }
 
-    private fun fetchBitmap(url: String): Bitmap? {
+    private fun fetchBitmap(client: OkHttpClient, url: String): Bitmap? {
         return try {
             val request = Request.Builder()
                 .url(url)

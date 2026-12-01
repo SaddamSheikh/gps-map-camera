@@ -55,7 +55,9 @@ object ExifHelper {
             ExifInterface.ORIENTATION_NORMAL
         }
 
-        val options = BitmapFactory.Options()
+        val options = BitmapFactory.Options().apply {
+            inMutable = maxDimension == null
+        }
         if (maxDimension != null) {
             options.inJustDecodeBounds = true
             resolver.openInputStream(uri)?.use { stream ->

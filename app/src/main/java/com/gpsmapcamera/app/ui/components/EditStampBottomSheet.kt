@@ -172,6 +172,13 @@ fun EditStampBottomSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            SwitchRow(
+                label = "Keep chosen location when picking new photos",
+                checked = state.keepLocationOnPhotoPick,
+                onCheckedChange = viewModel::onKeepLocationOnPhotoPickToggled,
+                modifier = Modifier.fillMaxWidth()
+            )
+
             HorizontalDivider()
 
             // 6. Date, Time & Timezone

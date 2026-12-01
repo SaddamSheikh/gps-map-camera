@@ -34,7 +34,8 @@ object PhotoExporter {
                     latitude = state.latitude,
                     longitude = state.longitude,
                     zoom = state.mapZoom,
-                    layer = state.mapLayer
+                    layer = state.mapLayer,
+                    context = context
                 )
                 state.copy(mapThumbnailBitmap = thumb)
             } else {

@@ -32,7 +32,11 @@ object StampCanvasRenderer {
         assets: AssetManager? = null,
         resources: Resources? = null
     ): Bitmap {
-        val output = source.copy(Bitmap.Config.ARGB_8888, true)
+        val output = if (source.isMutable && source.config == Bitmap.Config.ARGB_8888) {
+            source
+        } else {
+            source.copy(Bitmap.Config.ARGB_8888, true)
+        }
         val canvas = Canvas(output)
 
         val robotoRegular = try {

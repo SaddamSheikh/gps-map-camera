@@ -1,10 +1,12 @@
 package com.gpsmapcamera.app.ui
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -34,8 +37,10 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -49,7 +54,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -64,9 +71,11 @@ fun MainScreen(
     viewModel: MainViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var showEditSheet by remember { mutableStateOf(false) }
     var showSavedLocationsSheet by remember { mutableStateOf(false) }
+    var hideStampForCompare by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -77,10 +86,31 @@ fun MainScreen(
         }
     }
 
-    LaunchedEffect(state.statusMessage) {
+    val batchPhotoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 25)
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.exportBatchPhotos(uris)
+        }
+    }
+
+    LaunchedEffect(state.statusMessage, state.lastExportedUri) {
         val msg = state.statusMessage
         if (msg != null) {
-            snackbarHostState.showSnackbar(msg)
+            val exportedUri = state.lastExportedUri
+            val result = snackbarHostState.showSnackbar(
+                message = msg,
+                actionLabel = if (exportedUri != null) "Share" else null,
+                duration = if (exportedUri != null) SnackbarDuration.Long else SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed && exportedUri != null) {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "image/jpeg"
+                    putExtra(Intent.EXTRA_STREAM, exportedUri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "Share Stamped Photo"))
+            }
             viewModel.clearStatusMessage()
         }
     }
@@ -99,6 +129,16 @@ fun MainScreen(
                         }
                     ) {
                         Icon(Icons.Default.PhotoLibrary, contentDescription = "Pick Photo")
+                    }
+                    IconButton(
+                        onClick = {
+                            batchPhotoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        enabled = !state.isExporting
+                    ) {
+                        Icon(Icons.Default.Collections, contentDescription = "Batch Stamp Photos")
                     }
                     IconButton(onClick = { showSavedLocationsSheet = true }) {
                         Icon(Icons.Default.Bookmarks, contentDescription = "Saved Locations")
@@ -157,6 +197,15 @@ fun MainScreen(
                                 .weight(1f, fill = false)
                                 .fillMaxWidth()
                                 .aspectRatio(ratio)
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onPress = {
+                                            hideStampForCompare = true
+                                            tryAwaitRelease()
+                                            hideStampForCompare = false
+                                        }
+                                    )
+                                }
                         ) {
                             Image(
                                 bitmap = bitmap.asImageBitmap(),
@@ -164,10 +213,12 @@ fun MainScreen(
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize()
                             )
-                            StampOverlayPreview(
-                                state = state,
-                                onStampClick = { showEditSheet = true }
-                            )
+                            if (!hideStampForCompare) {
+                                StampOverlayPreview(
+                                    state = state,
+                                    onStampClick = { showEditSheet = true }
+                                )
+                            }
                         }
                     } else {
                         // Show placeholder canvas with live stamp preview so user can test edits immediately
@@ -238,6 +289,7 @@ fun MainScreen(
                 SatelliteMapPicker(
                     state = state,
                     onMapPinMoved = viewModel::onMapPinMoved,
+                    onMapZoomChanged = viewModel::onMapZoomChanged,
                     onMapLayerChanged = viewModel::onMapLayerChanged,
                     onSearchQueryChanged = viewModel::onSearchQueryChanged,
                     onSearchSubmitted = viewModel::onSearchSubmitted,

@@ -1,5 +1,6 @@
 package com.gpsmapcamera.app.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,14 +41,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gpsmapcamera.app.map.MapTileSources
 import com.gpsmapcamera.app.model.GeocodeSearchResult
 import com.gpsmapcamera.app.model.MapLayer
@@ -67,6 +69,7 @@ import kotlin.math.abs
 fun SatelliteMapPicker(
     state: StampUiState,
     onMapPinMoved: (Double, Double) -> Unit,
+    onMapZoomChanged: (Double) -> Unit,
     onMapLayerChanged: (MapLayer) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onSearchSubmitted: () -> Unit,
@@ -76,6 +79,7 @@ fun SatelliteMapPicker(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val latestOnPinMoved by rememberUpdatedState(onMapPinMoved)
+    val latestOnZoomChanged by rememberUpdatedState(onMapZoomChanged)
 
     var activeLayer by remember { mutableStateOf<MapLayer?>(null) }
     var isProgrammaticMove by remember { mutableStateOf(false) }
@@ -98,6 +102,7 @@ fun SatelliteMapPicker(
                     if (!isProgrammaticMove) {
                         val center = mapCenter
                         latestOnPinMoved(center.latitude, center.longitude)
+                        event?.zoomLevel?.let { latestOnZoomChanged(it) }
                     }
                     return false
                 }
@@ -161,16 +166,50 @@ fun SatelliteMapPicker(
             }
         )
 
-        // Fixed centered red pin (tip at exact center)
-        Icon(
-            imageVector = Icons.Default.LocationOn,
-            contentDescription = "Selected Map Pin",
-            tint = Color(0xFFE53935),
+        // Fixed centered red pin (tip anchored at exact center pixel)
+        Canvas(
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = (-20).dp)
-                .size(40.dp)
-        )
+                .size(64.dp)
+        ) {
+            val tipX = size.width / 2f
+            val tipY = size.height / 2f
+            val h = 32.dp.toPx()
+            val headRadius = h * 0.34f
+            val headCenterY = tipY - h + headRadius
+
+            val path = Path().apply {
+                moveTo(tipX, tipY)
+                cubicTo(
+                    tipX - headRadius * 0.35f, tipY - h * 0.35f,
+                    tipX - headRadius, headCenterY + headRadius * 0.45f,
+                    tipX - headRadius, headCenterY
+                )
+                arcTo(
+                    rect = Rect(
+                        tipX - headRadius,
+                        headCenterY - headRadius,
+                        tipX + headRadius,
+                        headCenterY + headRadius
+                    ),
+                    startAngleDegrees = 180f,
+                    sweepAngleDegrees = 180f,
+                    forceMoveTo = false
+                )
+                cubicTo(
+                    tipX + headRadius, headCenterY + headRadius * 0.45f,
+                    tipX + headRadius * 0.35f, tipY - h * 0.35f,
+                    tipX, tipY
+                )
+                close()
+            }
+            drawPath(path = path, color = Color(0xFFE53935))
+            drawCircle(
+                color = Color(0xFF7F0000),
+                radius = headRadius * 0.36f,
+                center = Offset(tipX, headCenterY)
+            )
+        }
 
         // Top Search Bar + Layer Switcher
         Column(

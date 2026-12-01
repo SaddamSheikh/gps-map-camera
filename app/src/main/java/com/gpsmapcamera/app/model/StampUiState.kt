@@ -45,6 +45,7 @@ data class StampUiState(
     val mapLayer: MapLayer = MapLayer.SATELLITE,
     val mapZoom: Double = 16.5,
     val lockAddressOnPinMove: Boolean = false,
+    val keepLocationOnPhotoPick: Boolean = true,
 
     // Search & Geocoding
     val searchQuery: String = "",
@@ -83,6 +84,7 @@ data class StampUiState(
 
     // Export / Status
     val isExporting: Boolean = false,
+    val lastExportedUri: Uri? = null,
     val statusMessage: String? = null
 ) {
     val formattedCoordinates: String
