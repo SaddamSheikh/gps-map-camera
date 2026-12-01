@@ -74,6 +74,7 @@ fun SatelliteMapPicker(
     onSearchQueryChanged: (String) -> Unit,
     onSearchSubmitted: () -> Unit,
     onSearchResultSelected: (GeocodeSearchResult) -> Unit,
+    onApplyToPreview: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -289,21 +290,33 @@ fun SatelliteMapPicker(
             }
         }
 
-        // Bottom coordinates pill
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = Color(0xCC161616)
-            ),
+        // Bottom coordinates pill + quick Use button
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(12.dp)
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = state.formattedCoordinates,
-                color = Color.White,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-            )
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xCC161616)
+                ),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Text(
+                    text = state.formattedCoordinates,
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                )
+            }
+            androidx.compose.material3.Button(
+                onClick = onApplyToPreview,
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Text("Use Location")
+            }
         }
     }
 }

@@ -31,6 +31,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -39,6 +41,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,6 +65,7 @@ fun EditStampBottomSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    var activeTab by remember { mutableIntStateOf(0) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
@@ -72,9 +76,7 @@ fun EditStampBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -82,292 +84,307 @@ fun EditStampBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Edit Stamp Details",
+                    text = "Customize Stamp",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
-                OutlinedButton(onClick = { viewModel.resetFromMapPin() }) {
+                TextButton(onClick = { viewModel.resetFromMapPin() }) {
                     Icon(Icons.Default.Refresh, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Reset from Pin")
+                    Spacer(Modifier.width(4.dp))
+                    Text("Reset Pin")
                 }
             }
 
-            HorizontalDivider()
+            TabRow(selectedTabIndex = activeTab) {
+                Tab(
+                    selected = activeTab == 0,
+                    onClick = { activeTab = 0 },
+                    text = { Text("Text") }
+                )
+                Tab(
+                    selected = activeTab == 1,
+                    onClick = { activeTab = 1 },
+                    text = { Text("Location & Time") }
+                )
+                Tab(
+                    selected = activeTab == 2,
+                    onClick = { activeTab = 2 },
+                    text = { Text("Style & Map") }
+                )
+            }
 
-            // 1. Header Title
-            OutlinedTextField(
-                value = state.headerTitle,
-                onValueChange = viewModel::onHeaderTitleChanged,
-                label = { Text("Header Title Line") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // 2. Country Flag Emoji / ISO Code
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
-                    value = state.countryFlag,
-                    onValueChange = viewModel::onCountryFlagChanged,
-                    label = { Text("Flag Emoji or 2-Letter ISO (e.g. IN)") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                SwitchRow(
-                    label = "Show",
-                    checked = state.showFlag,
-                    onCheckedChange = viewModel::onShowFlagChanged
-                )
-            }
-
-            // 3. Plus Code
-            OutlinedTextField(
-                value = state.plusCode,
-                onValueChange = viewModel::onPlusCodeChanged,
-                label = { Text("Plus Code") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // 4. Full Address
-            OutlinedTextField(
-                value = state.fullAddress,
-                onValueChange = viewModel::onFullAddressChanged,
-                label = { Text("Full Address Line") },
-                maxLines = 3,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // 5. Latitude & Longitude + Lock Toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = state.latText,
-                    onValueChange = viewModel::onLatTextChanged,
-                    label = { Text("Latitude") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = state.lngText,
-                    onValueChange = viewModel::onLngTextChanged,
-                    label = { Text("Longitude") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            SwitchRow(
-                label = "Lock custom address when moving map pin",
-                checked = state.lockAddressOnPinMove,
-                onCheckedChange = viewModel::onLockAddressToggled,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            SwitchRow(
-                label = "Keep chosen location when picking new photos",
-                checked = state.keepLocationOnPhotoPick,
-                onCheckedChange = viewModel::onKeepLocationOnPhotoPickToggled,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            HorizontalDivider()
-
-            // 6. Date, Time & Timezone
-            SectionTitle("Date, Time & Timezone")
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Default.CalendarMonth, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Pick Date")
-                }
-                OutlinedButton(
-                    onClick = { showTimePicker = true },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Default.AccessTime, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Pick Time")
-                }
-            }
-
-            OutlinedTextField(
-                value = state.timezoneOffset,
-                onValueChange = viewModel::onTimezoneOffsetChanged,
-                label = { Text("Timezone / GMT Offset (e.g. GMT +05:30)") },
-                singleLine = true,
-                enabled = !state.useCustomDateTimeText,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            SwitchRow(
-                label = "Use raw custom date/time text",
-                checked = state.useCustomDateTimeText,
-                onCheckedChange = viewModel::onUseCustomDateTimeChanged,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            if (state.useCustomDateTimeText) {
-                OutlinedTextField(
-                    value = state.customDateTimeText,
-                    onValueChange = viewModel::onCustomDateTimeTextChanged,
-                    label = { Text("Custom Timestamp Text") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            HorizontalDivider()
-
-            // 7. Note Line
-            SectionTitle("Note Line")
-            OutlinedTextField(
-                value = state.noteText,
-                onValueChange = viewModel::onNoteTextChanged,
-                label = { Text("Note Text") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                SwitchRow(
-                    label = "Show \"Note : \" prefix",
-                    checked = state.showNotePrefix,
-                    onCheckedChange = viewModel::onShowNotePrefixChanged
-                )
-                SwitchRow(
-                    label = "Visible",
-                    checked = state.showNoteLine,
-                    onCheckedChange = viewModel::onShowNoteLineChanged
-                )
-            }
-
-            HorizontalDivider()
-
-            // 8. Top-Right Branding Badge
-            SectionTitle("Top-Right Branding Badge")
-            OutlinedTextField(
-                value = state.badgeText,
-                onValueChange = viewModel::onBadgeTextChanged,
-                label = { Text("Badge Text") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                SwitchRow(
-                    label = "Show Icon",
-                    checked = state.showBadgeIcon,
-                    onCheckedChange = viewModel::onShowBadgeIconChanged
-                )
-                SwitchRow(
-                    label = "Show Badge",
-                    checked = state.showBadge,
-                    onCheckedChange = viewModel::onShowBadgeChanged
-                )
-            }
-
-            HorizontalDivider()
-
-            // 9. Map Thumbnail Controls
-            SectionTitle("Map Thumbnail")
-            SwitchRow(
-                label = "Show Map Thumbnail",
-                checked = state.showMapThumbnail,
-                onCheckedChange = viewModel::onShowMapThumbnailChanged,
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (state.showMapThumbnail) {
-                Text("Thumbnail Zoom: ${state.mapZoom.roundToInt()}")
-                Slider(
-                    value = state.mapZoom.toFloat(),
-                    onValueChange = { viewModel.onMapZoomChanged(it.toDouble()) },
-                    valueRange = 10f..19f
-                )
-
-                Text("Attribution Label", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MapAttribution.entries.forEach { attr ->
-                        FilterChip(
-                            selected = state.mapAttribution == attr,
-                            onClick = { viewModel.onMapAttributionChanged(attr) },
-                            label = { Text(attr.label) }
+                when (activeTab) {
+                    0 -> {
+                        OutlinedTextField(
+                            value = state.headerTitle,
+                            onValueChange = viewModel::onHeaderTitleChanged,
+                            label = { Text("Header Title") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
                         )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = state.countryFlag,
+                                onValueChange = viewModel::onCountryFlagChanged,
+                                label = { Text("Flag / ISO (e.g. IN)") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            SwitchRow(
+                                label = "Show",
+                                checked = state.showFlag,
+                                onCheckedChange = viewModel::onShowFlagChanged
+                            )
+                        }
+
+                        OutlinedTextField(
+                            value = state.plusCode,
+                            onValueChange = viewModel::onPlusCodeChanged,
+                            label = { Text("Plus Code") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        OutlinedTextField(
+                            value = state.fullAddress,
+                            onValueChange = viewModel::onFullAddressChanged,
+                            label = { Text("Full Address") },
+                            maxLines = 3,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        HorizontalDivider()
+
+                        OutlinedTextField(
+                            value = state.noteText,
+                            onValueChange = viewModel::onNoteTextChanged,
+                            label = { Text("Note Line") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            SwitchRow(
+                                label = "\"Note : \" prefix",
+                                checked = state.showNotePrefix,
+                                onCheckedChange = viewModel::onShowNotePrefixChanged
+                            )
+                            SwitchRow(
+                                label = "Show Note",
+                                checked = state.showNoteLine,
+                                onCheckedChange = viewModel::onShowNoteLineChanged
+                            )
+                        }
+                    }
+
+                    1 -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = state.latText,
+                                onValueChange = viewModel::onLatTextChanged,
+                                label = { Text("Latitude") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = state.lngText,
+                                onValueChange = viewModel::onLngTextChanged,
+                                label = { Text("Longitude") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        SwitchRow(
+                            label = "Lock custom address when moving map pin",
+                            checked = state.lockAddressOnPinMove,
+                            onCheckedChange = viewModel::onLockAddressToggled,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        SwitchRow(
+                            label = "Keep chosen location when picking new photos",
+                            checked = state.keepLocationOnPhotoPick,
+                            onCheckedChange = viewModel::onKeepLocationOnPhotoPickToggled,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        HorizontalDivider()
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showDatePicker = true },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Date")
+                            }
+                            OutlinedButton(
+                                onClick = { showTimePicker = true },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.AccessTime, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Time")
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = state.timezoneOffset,
+                            onValueChange = viewModel::onTimezoneOffsetChanged,
+                            label = { Text("Timezone (e.g. GMT +05:30)") },
+                            singleLine = true,
+                            enabled = !state.useCustomDateTimeText,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        SwitchRow(
+                            label = "Raw custom date/time text",
+                            checked = state.useCustomDateTimeText,
+                            onCheckedChange = viewModel::onUseCustomDateTimeChanged,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        if (state.useCustomDateTimeText) {
+                            OutlinedTextField(
+                                value = state.customDateTimeText,
+                                onValueChange = viewModel::onCustomDateTimeTextChanged,
+                                label = { Text("Custom Timestamp") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+
+                    2 -> {
+                        OutlinedTextField(
+                            value = state.badgeText,
+                            onValueChange = viewModel::onBadgeTextChanged,
+                            label = { Text("Top-Right Watermark Text") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            SwitchRow(
+                                label = "Watermark Icon",
+                                checked = state.showBadgeIcon,
+                                onCheckedChange = viewModel::onShowBadgeIconChanged
+                            )
+                            SwitchRow(
+                                label = "Show Badge",
+                                checked = state.showBadge,
+                                onCheckedChange = viewModel::onShowBadgeChanged
+                            )
+                        }
+
+                        HorizontalDivider()
+
+                        SwitchRow(
+                            label = "Show Map Thumbnail",
+                            checked = state.showMapThumbnail,
+                            onCheckedChange = viewModel::onShowMapThumbnailChanged,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (state.showMapThumbnail) {
+                            Text("Map Zoom: ${state.mapZoom.roundToInt()}")
+                            Slider(
+                                value = state.mapZoom.toFloat(),
+                                onValueChange = { viewModel.onMapZoomChanged(it.toDouble()) },
+                                valueRange = 10f..19f
+                            )
+
+                            Text("Map Label", style = MaterialTheme.typography.labelLarge)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MapAttribution.entries.forEach { attr ->
+                                    FilterChip(
+                                        selected = state.mapAttribution == attr,
+                                        onClick = { viewModel.onMapAttributionChanged(attr) },
+                                        label = { Text(attr.label) }
+                                    )
+                                }
+                            }
+                            if (state.mapAttribution == MapAttribution.CUSTOM) {
+                                OutlinedTextField(
+                                    value = state.customAttributionText,
+                                    onValueChange = viewModel::onCustomAttributionTextChanged,
+                                    label = { Text("Custom Map Label") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+
+                        HorizontalDivider()
+
+                        Text("Stamp Scale: ${(state.stampScale * 100).roundToInt()}%")
+                        Slider(
+                            value = state.stampScale,
+                            onValueChange = viewModel::onStampScaleChanged,
+                            valueRange = 0.70f..1.30f
+                        )
+
+                        Text("Card Opacity: ${(state.cardOpacity * 100).roundToInt()}%")
+                        Slider(
+                            value = state.cardOpacity,
+                            onValueChange = viewModel::onCardOpacityChanged,
+                            valueRange = 0f..1f
+                        )
+
+                        Text("Corner Radius: ${state.cornerRadiusDp.roundToInt()}dp")
+                        Slider(
+                            value = state.cornerRadiusDp,
+                            onValueChange = viewModel::onCornerRadiusChanged,
+                            valueRange = 0f..16f
+                        )
+
+                        Text("Placement", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StampPosition.entries.forEach { pos ->
+                                FilterChip(
+                                    selected = state.stampPosition == pos,
+                                    onClick = { viewModel.onStampPositionChanged(pos) },
+                                    label = { Text(pos.label) }
+                                )
+                            }
+                        }
                     }
                 }
-                if (state.mapAttribution == MapAttribution.CUSTOM) {
-                    OutlinedTextField(
-                        value = state.customAttributionText,
-                        onValueChange = viewModel::onCustomAttributionTextChanged,
-                        label = { Text("Custom Attribution Text") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+
+                Spacer(Modifier.height(4.dp))
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Done")
                 }
+                Spacer(Modifier.height(16.dp))
             }
-
-            HorizontalDivider()
-
-            // 10. Appearance & Layout Sliders
-            SectionTitle("Appearance & Layout")
-            Text("Overall Stamp Scale: ${(state.stampScale * 100).roundToInt()}%")
-            Slider(
-                value = state.stampScale,
-                onValueChange = viewModel::onStampScaleChanged,
-                valueRange = 0.70f..1.30f
-            )
-
-            Text("Card Background Opacity: ${(state.cardOpacity * 100).roundToInt()}%")
-            Slider(
-                value = state.cardOpacity,
-                onValueChange = viewModel::onCardOpacityChanged,
-                valueRange = 0f..1f
-            )
-
-            Text("Card Corner Radius: ${state.cornerRadiusDp.roundToInt()}dp")
-            Slider(
-                value = state.cornerRadiusDp,
-                onValueChange = viewModel::onCornerRadiusChanged,
-                valueRange = 0f..16f
-            )
-
-            Text("Stamp Placement", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StampPosition.entries.forEach { pos ->
-                    FilterChip(
-                        selected = state.stampPosition == pos,
-                        onClick = { viewModel.onStampPositionChanged(pos) },
-                        label = { Text(pos.label) }
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Done")
-            }
-            Spacer(Modifier.height(24.dp))
         }
     }
 
@@ -432,16 +449,6 @@ fun EditStampBottomSheet(
             }
         )
     }
-}
-
-@Composable
-private fun SectionTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary
-    )
 }
 
 @Composable
