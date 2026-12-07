@@ -55,7 +55,7 @@ object StampCanvasRenderer {
         val outerVMargin = 14f * unit
         val gap = 8f * unit
         val cardHPad = 10f * unit
-        val cardVPad = 7f * unit
+        val cardVPad = 6f * unit
         val cardRadius = state.cornerRadiusDp * unit
         val mapRadius = 4f * unit
 
@@ -100,7 +100,7 @@ object StampCanvasRenderer {
             val lineSpacingSmall = (1.5f * bodyScale) * unit
             bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#F2F2F2")
-                textSize = (14.4f * bodyScale) * unit
+                textSize = (14.6f * bodyScale) * unit
                 typeface = robotoRegular
             }
             layouts = buildList {
@@ -122,7 +122,7 @@ object StampCanvasRenderer {
             if (totalTextHeight + cardVPad * 2f <= fixedStampHeight || bodyScale <= 0.40f) {
                 break
             }
-            bodyScale -= 0.04f
+            bodyScale -= 0.02f
         }
 
         val cardHeight = fixedStampHeight
