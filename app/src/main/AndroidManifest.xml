@@ -6,8 +6,8 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@drawable/gps_map_camera_logo"
-        android:roundIcon="@drawable/gps_map_camera_logo"
+        android:icon="@drawable/app_launcher_icon"
+        android:roundIcon="@drawable/app_launcher_icon"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.GPSMapCamera"
