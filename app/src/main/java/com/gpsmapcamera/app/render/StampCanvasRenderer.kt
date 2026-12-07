@@ -51,14 +51,15 @@ object StampCanvasRenderer {
         val baseUnit = output.width / 540f
         val unit = baseUnit * state.stampScale
 
-        val outerMargin = 14f * unit
+        val outerHMargin = 18f * unit
+        val outerVMargin = 14f * unit
         val gap = 8f * unit
         val cardHPad = 10f * unit
         val cardVPad = 7f * unit
         val cardRadius = state.cornerRadiusDp * unit
         val mapRadius = 4f * unit
 
-        val totalContentWidth = output.width - (outerMargin * 2f)
+        val totalContentWidth = output.width - (outerHMargin * 2f)
 
         // Fixed stamp & 1:1 map thumbnail dimensions (~25.5% of content width)
         val fixedStampHeight = totalContentWidth * 0.255f
@@ -81,7 +82,7 @@ object StampCanvasRenderer {
 
         val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 20.5f * unit
+            textSize = 20.0f * unit
             typeface = robotoRegular
         }
         val headerLayout = if (headerWithFlag.isNotBlank()) {
@@ -99,12 +100,12 @@ object StampCanvasRenderer {
             val lineSpacingSmall = (1.5f * bodyScale) * unit
             bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#F2F2F2")
-                textSize = (14.0f * bodyScale) * unit
+                textSize = (14.4f * bodyScale) * unit
                 typeface = robotoRegular
             }
             layouts = buildList {
                 if (headerLayout != null) {
-                    add(headerLayout to (2f * bodyScale) * unit)
+                    add(headerLayout to (2.5f * bodyScale) * unit)
                 }
                 if (state.formattedAddressLine.isNotBlank()) {
                     add(buildLayout(state.formattedAddressLine, bodyPaint, textAreaWidth) to lineSpacingSmall)
@@ -128,12 +129,12 @@ object StampCanvasRenderer {
 
         val badgeHeight = if (state.showBadge) 18f * baseUnit else 0f
         val cardTop = when (state.stampPosition) {
-            StampPosition.BOTTOM -> output.height - outerMargin - cardHeight
-            StampPosition.TOP -> outerMargin + if (state.showBadge) badgeHeight else 0f
+            StampPosition.BOTTOM -> output.height - outerVMargin - cardHeight
+            StampPosition.TOP -> outerVMargin + if (state.showBadge) badgeHeight else 0f
         }
 
-        val mapLeft = outerMargin
-        val cardLeft = if (state.showMapThumbnail) mapLeft + mapSize + gap else outerMargin
+        val mapLeft = outerHMargin
+        val cardLeft = if (state.showMapThumbnail) mapLeft + mapSize + gap else outerHMargin
         val cardRight = cardLeft + cardWidth
         val cardBottom = cardTop + cardHeight
 
@@ -333,11 +334,11 @@ object StampCanvasRenderer {
         if (mapAttribution == MapAttribution.GOOGLE && resources != null) {
             val googleLogo = BitmapFactory.decodeResource(resources, R.drawable.google_map_logo)
             if (googleLogo != null) {
-                val targetWidth = size * 0.82f
+                val targetWidth = size * 0.74f
                 val aspect = googleLogo.height.toFloat() / googleLogo.width.coerceAtLeast(1).toFloat()
                 val targetHeight = targetWidth * aspect
                 val logoLeft = left + (size - targetWidth) / 2f
-                val logoTop = top + size - 6f * unit - targetHeight
+                val logoTop = top + size - 5f * unit - targetHeight
                 canvas.drawBitmap(
                     googleLogo,
                     null,
