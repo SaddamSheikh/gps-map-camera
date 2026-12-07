@@ -61,6 +61,7 @@ data class StampUiState(
     val plusCode: String = "H469+qqr",
     val fullAddress: String = "Himayatnagar, Maharashtra 442908, India",
     val dateTimeMillis: Long = System.currentTimeMillis(),
+    val exifDateTimeMillis: Long? = null,
     val timezoneOffset: String = defaultGmtOffset(),
     val useCustomDateTimeText: Boolean = false,
     val customDateTimeText: String = "",
@@ -83,6 +84,8 @@ data class StampUiState(
     val stampPosition: StampPosition = StampPosition.BOTTOM,
 
     // Export / Status
+    val jpegQuality: Int = 95,
+    val filenamePrefix: String = "GPSMapCamera",
     val isExporting: Boolean = false,
     val lastExportedUri: Uri? = null,
     val statusMessage: String? = null

@@ -65,6 +65,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         latText = formatCoord(exif.latitude),
                         lngText = formatCoord(exif.longitude),
                         dateTimeMillis = newTime,
+                        exifDateTimeMillis = exif.dateTimeMillis,
                         lastExportedUri = null,
                         statusMessage = "Loaded photo & EXIF metadata"
                     )
@@ -80,6 +81,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         photoUri = uri,
                         previewBitmap = preview,
                         dateTimeMillis = newTime,
+                        exifDateTimeMillis = exif.dateTimeMillis,
                         lastExportedUri = null,
                         statusMessage = msg
                     )
@@ -258,6 +260,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onCardOpacityChanged(opacity: Float) = _uiState.update { it.copy(cardOpacity = opacity.coerceIn(0f, 1f)) }
     fun onCornerRadiusChanged(radiusDp: Float) = _uiState.update { it.copy(cornerRadiusDp = radiusDp.coerceIn(0f, 16f)) }
     fun onStampPositionChanged(position: StampPosition) = _uiState.update { it.copy(stampPosition = position) }
+    fun onJpegQualityChanged(quality: Int) = _uiState.update { it.copy(jpegQuality = quality.coerceIn(75, 100)) }
+    fun onFilenamePrefixChanged(prefix: String) = _uiState.update { it.copy(filenamePrefix = prefix) }
+
+    fun jumpToCoordinates(latitude: Double, longitude: Double) {
+        _uiState.update {
+            it.copy(
+                latitude = latitude,
+                longitude = longitude,
+                latText = formatCoord(latitude),
+                lngText = formatCoord(longitude),
+                statusMessage = "Moved pin to current GPS location"
+            )
+        }
+        if (!_uiState.value.lockAddressOnPinMove) {
+            updatePlusCodeFromCoords(latitude, longitude)
+            scheduleReverseGeocode(latitude, longitude, immediate = true)
+        }
+        scheduleThumbnailRefresh(immediate = true)
+    }
 
     fun clearStatusMessage() = _uiState.update { it.copy(statusMessage = null) }
 
@@ -311,6 +332,59 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val updated = _uiState.value.savedLocations.filterNot { it.id == id }
         savedLocationsStore.saveAll(updated)
         _uiState.update { it.copy(savedLocations = updated) }
+    }
+
+    fun renameSavedLocation(id: String, newLabel: String) {
+        val trimmed = newLabel.trim()
+        if (trimmed.isBlank()) return
+        val updated = _uiState.value.savedLocations.map { loc ->
+            if (loc.id == id) loc.copy(label = trimmed) else loc
+        }
+        savedLocationsStore.saveAll(updated)
+        _uiState.update { it.copy(savedLocations = updated, statusMessage = "Renamed to $trimmed") }
+    }
+
+    fun exportSavedLocationsToUri(uri: Uri) {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(savedLocationsStore.exportJson().toByteArray(Charsets.UTF_8))
+                    } ?: error("Cannot open output stream")
+                }.isSuccess
+            }
+            _uiState.update {
+                it.copy(statusMessage = if (ok) "Exported saved locations backup" else "Backup export failed")
+            }
+        }
+    }
+
+    fun importSavedLocationsFromUri(uri: Uri) {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val imported = withContext(Dispatchers.IO) {
+                runCatching {
+                    val raw = context.contentResolver.openInputStream(uri)?.use {
+                        it.bufferedReader().readText()
+                    } ?: return@runCatching null
+                    savedLocationsStore.importJson(raw)
+                }.getOrNull()
+            }
+            if (imported == null) {
+                _uiState.update { it.copy(statusMessage = "Invalid backup file") }
+                return@launch
+            }
+            val existingIds = _uiState.value.savedLocations.map { it.id }.toSet()
+            val merged = _uiState.value.savedLocations + imported.filterNot { it.id in existingIds }
+            savedLocationsStore.saveAll(merged)
+            _uiState.update {
+                it.copy(
+                    savedLocations = merged,
+                    statusMessage = "Imported ${imported.size} locations"
+                )
+            }
+        }
     }
 
     fun exportPhoto() {

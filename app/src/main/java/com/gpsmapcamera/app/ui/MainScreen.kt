@@ -325,6 +325,7 @@ fun MainScreen(
                     onSearchQueryChanged = viewModel::onSearchQueryChanged,
                     onSearchSubmitted = viewModel::onSearchSubmitted,
                     onSearchResultSelected = viewModel::onSearchResultSelected,
+                    onJumpToMyLocation = viewModel::jumpToCoordinates,
                     onApplyToPreview = { selectedTab = 0 }
                 )
             }
@@ -344,7 +345,10 @@ fun MainScreen(
             state = state,
             onSaveCurrent = viewModel::saveCurrentLocation,
             onSelectLocation = viewModel::applySavedLocation,
+            onRenameLocation = viewModel::renameSavedLocation,
             onDeleteLocation = viewModel::deleteSavedLocation,
+            onExportBackup = viewModel::exportSavedLocationsToUri,
+            onImportBackup = viewModel::importSavedLocationsFromUri,
             onDismiss = { showSavedLocationsSheet = false }
         )
     }

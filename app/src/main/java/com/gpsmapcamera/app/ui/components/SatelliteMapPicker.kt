@@ -1,5 +1,13 @@
 package com.gpsmapcamera.app.ui.components
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -31,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,6 +59,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -74,6 +85,7 @@ fun SatelliteMapPicker(
     onSearchQueryChanged: (String) -> Unit,
     onSearchSubmitted: () -> Unit,
     onSearchResultSelected: (GeocodeSearchResult) -> Unit,
+    onJumpToMyLocation: (Double, Double) -> Unit = { _, _ -> },
     onApplyToPreview: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -81,6 +93,18 @@ fun SatelliteMapPicker(
     val lifecycleOwner = LocalLifecycleOwner.current
     val latestOnPinMoved by rememberUpdatedState(onMapPinMoved)
     val latestOnZoomChanged by rememberUpdatedState(onMapZoomChanged)
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            fetchBestLastKnownLocation(context)?.let { loc ->
+                onJumpToMyLocation(loc.latitude, loc.longitude)
+            }
+        }
+    }
 
     var activeLayer by remember { mutableStateOf<MapLayer?>(null) }
     var isProgrammaticMove by remember { mutableStateOf(false) }
@@ -290,7 +314,7 @@ fun SatelliteMapPicker(
             }
         }
 
-        // Bottom coordinates pill + quick Use button
+        // Bottom coordinates pill + My Location + Use Location
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -298,25 +322,66 @@ fun SatelliteMapPicker(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            SmallFloatingActionButton(
+                onClick = {
+                    val hasFine = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.ACCESS_FINE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                    val hasCoarse = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (hasFine || hasCoarse) {
+                        fetchBestLastKnownLocation(context)?.let { loc ->
+                            onJumpToMyLocation(loc.latitude, loc.longitude)
+                        }
+                    } else {
+                        locationPermissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    }
+                }
+            ) {
+                Icon(Icons.Default.MyLocation, contentDescription = "My Current Location")
+            }
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = Color(0xCC161616)
                 ),
-                shape = RoundedCornerShape(24.dp)
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.weight(1f, fill = false)
             ) {
                 Text(
                     text = state.formattedCoordinates,
                     color = Color.White,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                 )
             }
             androidx.compose.material3.Button(
                 onClick = onApplyToPreview,
                 shape = RoundedCornerShape(24.dp)
             ) {
-                Text("Use Location")
+                Text("Use")
             }
         }
     }
+}
+
+@SuppressLint("MissingPermission")
+private fun fetchBestLastKnownLocation(context: Context): Location? {
+    val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+    val providers = listOf(
+        LocationManager.GPS_PROVIDER,
+        LocationManager.NETWORK_PROVIDER,
+        LocationManager.PASSIVE_PROVIDER
+    )
+    return providers.mapNotNull { provider ->
+        runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
+    }.maxByOrNull { it.time }
 }

@@ -1,5 +1,7 @@
 package com.gpsmapcamera.app.ui.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +17,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -27,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,11 +55,42 @@ fun SavedLocationsBottomSheet(
     state: StampUiState,
     onSaveCurrent: (String) -> Unit,
     onSelectLocation: (SavedLocation) -> Unit,
+    onRenameLocation: (String, String) -> Unit,
     onDeleteLocation: (String) -> Unit,
+    onExportBackup: (android.net.Uri) -> Unit,
+    onImportBackup: (android.net.Uri) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var labelInput by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
+    var editingLocation by remember { mutableStateOf<SavedLocation?>(null) }
+    var renameText by remember { mutableStateOf("") }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) onExportBackup(uri)
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onImportBackup(uri)
+    }
+
+    val filteredLocations = remember(state.savedLocations, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isBlank()) {
+            state.savedLocations
+        } else {
+            state.savedLocations.filter { loc ->
+                loc.label.lowercase().contains(q) ||
+                    loc.headerTitle.lowercase().contains(q) ||
+                    loc.fullAddress.lowercase().contains(q)
+            }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -61,13 +100,30 @@ fun SavedLocationsBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = "Saved Locations",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Saved Locations",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Row {
+                    IconButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) }) {
+                        Icon(Icons.Default.Download, contentDescription = "Import Backup")
+                    }
+                    IconButton(
+                        onClick = { exportLauncher.launch("gps_map_camera_locations.json") },
+                        enabled = state.savedLocations.isNotEmpty()
+                    ) {
+                        Icon(Icons.Default.Upload, contentDescription = "Export Backup")
+                    }
+                }
+            }
 
             // Save current location card
             Card(
@@ -117,11 +173,26 @@ fun SavedLocationsBottomSheet(
                 }
             }
 
+            if (state.savedLocations.size > 2) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Filter saved locations...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             HorizontalDivider()
 
-            if (state.savedLocations.isEmpty()) {
+            if (filteredLocations.isEmpty()) {
                 Text(
-                    text = "No saved locations yet. Save your current location above to quickly reuse its stamp details and satellite map later.",
+                    text = if (state.savedLocations.isEmpty()) {
+                        "No saved locations yet. Save your current location above to quickly reuse its stamp details and satellite map later."
+                    } else {
+                        "No saved locations match \"$searchQuery\"."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 16.dp)
@@ -135,10 +206,10 @@ fun SavedLocationsBottomSheet(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 360.dp),
+                        .heightIn(max = 340.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(state.savedLocations, key = { it.id }) { loc ->
+                    items(filteredLocations, key = { it.id }) { loc ->
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -189,6 +260,17 @@ fun SavedLocationsBottomSheet(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                IconButton(
+                                    onClick = {
+                                        editingLocation = loc
+                                        renameText = loc.label
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Rename saved location"
+                                    )
+                                }
                                 IconButton(onClick = { onDeleteLocation(loc.id) }) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
@@ -202,5 +284,37 @@ fun SavedLocationsBottomSheet(
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    val target = editingLocation
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = { editingLocation = null },
+            title = { Text("Rename Location") },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    label = { Text("Location Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRenameLocation(target.id, renameText)
+                        editingLocation = null
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingLocation = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

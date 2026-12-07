@@ -58,6 +58,41 @@ class SavedLocationsStore(context: Context) {
         prefs.edit().putString(KEY_LOCATIONS, array.toString()).apply()
     }
 
+    fun exportJson(): String {
+        return prefs.getString(KEY_LOCATIONS, "[]") ?: "[]"
+    }
+
+    fun importJson(raw: String): List<SavedLocation>? {
+        return try {
+            val array = JSONArray(raw)
+            val parsed = buildList {
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    val lat = obj.optDouble("latitude", Double.NaN)
+                    val lng = obj.optDouble("longitude", Double.NaN)
+                    if (lat.isNaN() || lng.isNaN()) continue
+                    add(
+                        SavedLocation(
+                            id = obj.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                            label = obj.optString("label").ifBlank { "Saved Location" },
+                            latitude = lat,
+                            longitude = lng,
+                            headerTitle = obj.optString("headerTitle"),
+                            countryFlag = obj.optString("countryFlag"),
+                            plusCode = obj.optString("plusCode"),
+                            fullAddress = obj.optString("fullAddress"),
+                            mapZoom = obj.optDouble("mapZoom", 18.0),
+                            mapLayerName = obj.optString("mapLayerName", MapLayer.SATELLITE.name)
+                        )
+                    )
+                }
+            }
+            parsed
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     companion object {
         private const val PREFS_NAME = "saved_locations_prefs"
         private const val KEY_LOCATIONS = "locations_json"

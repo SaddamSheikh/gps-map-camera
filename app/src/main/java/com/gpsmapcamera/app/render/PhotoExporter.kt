@@ -52,11 +52,15 @@ object PhotoExporter {
                 fullResBitmap.recycle()
             }
 
-            val fileName = "GPSMapCamera_${System.currentTimeMillis()}.jpg"
+            val safePrefix = state.filenamePrefix
+                .trim()
+                .replace(Regex("[^A-Za-z0-9_\\-]"), "_")
+                .ifBlank { "GPSMapCamera" }
+            val fileName = "${safePrefix}_${System.currentTimeMillis()}.jpg"
             val tempFile = File(context.cacheDir, fileName)
             try {
                 FileOutputStream(tempFile).use { out ->
-                    stampedBitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                    stampedBitmap.compress(Bitmap.CompressFormat.JPEG, state.jpegQuality.coerceIn(75, 100), out)
                 }
                 stampedBitmap.recycle()
 

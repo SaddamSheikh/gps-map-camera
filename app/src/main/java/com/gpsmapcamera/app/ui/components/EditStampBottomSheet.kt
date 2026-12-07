@@ -252,6 +252,31 @@ fun EditStampBottomSheet(
                             }
                         }
 
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = false,
+                                onClick = { viewModel.onDateTimeChanged(System.currentTimeMillis()) },
+                                label = { Text("Now") }
+                            )
+                            if (state.exifDateTimeMillis != null) {
+                                FilterChip(
+                                    selected = state.dateTimeMillis == state.exifDateTimeMillis,
+                                    onClick = { viewModel.onDateTimeChanged(state.exifDateTimeMillis) },
+                                    label = { Text("Photo EXIF") }
+                                )
+                            }
+                            FilterChip(
+                                selected = false,
+                                onClick = { viewModel.onDateTimeChanged(state.dateTimeMillis - 3_600_000L) },
+                                label = { Text("-1 hr") }
+                            )
+                            FilterChip(
+                                selected = false,
+                                onClick = { viewModel.onDateTimeChanged(state.dateTimeMillis + 3_600_000L) },
+                                label = { Text("+1 hr") }
+                            )
+                        }
+
                         OutlinedTextField(
                             value = state.timezoneOffset,
                             onValueChange = viewModel::onTimezoneOffsetChanged,
@@ -373,6 +398,23 @@ fun EditStampBottomSheet(
                                 )
                             }
                         }
+
+                        HorizontalDivider()
+
+                        Text("Export JPEG Quality: ${state.jpegQuality}%")
+                        Slider(
+                            value = state.jpegQuality.toFloat(),
+                            onValueChange = { viewModel.onJpegQualityChanged(it.roundToInt()) },
+                            valueRange = 75f..100f
+                        )
+
+                        OutlinedTextField(
+                            value = state.filenamePrefix,
+                            onValueChange = viewModel::onFilenamePrefixChanged,
+                            label = { Text("Export Filename Prefix") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
 
